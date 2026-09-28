@@ -90,11 +90,11 @@ async function testSource(sourceId) {
 }
 
 async function runAll() {
-    const sources = ['SnapManga', 'FlashManga', 'MangaKimi', 'NekoPost', 'ChibiManga'];
+    const sources = ['SnapManga', 'FlashManga', 'MangaKimi', 'NekoPost', 'ChibiManga', 'MangaBlackCat'];
     for (const s of sources) {
         await testSource(s);
     }
-    console.log('\n🎉 ALL 5 SOURCES PASSED SANDBOX SIMULATION TEST!');
+    console.log('\n🎉 ALL 6 SOURCES PASSED SANDBOX SIMULATION TEST!');
 }
 
 runAll().catch(err => {
