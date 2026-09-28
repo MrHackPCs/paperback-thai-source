@@ -1,12 +1,12 @@
 {
-  "buildTime": "2026-09-02T09:43:26.687Z",
+  "buildTime": "2026-09-28T01:56:50.898Z",
   "builtWith": {
     "toolchain": "0.8.7",
     "types": "0.8.7"
   },
   "repository": {
     "name": "PaperBack Thai Source",
-    "description": "PaperBack Thai Source — Paperback extensions for Thai manga (Snap-Manga, Flash-Manga, MangaKimi, NekoPost & Chibi-Manga)!"
+    "description": "PaperBack Thai Source — Paperback extensions for Thai manga (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga & MangaBlackCat)!"
   },
   "sources": [
     {
@@ -153,6 +153,40 @@
       "description": "Extension that pulls manga from chibi-manga.com (Thai translation)",
       "website": "https://chibi-manga.com",
       "websiteBaseURL": "https://chibi-manga.com",
+      "version": "1.0.0",
+      "icon": "icon.png",
+      "language": "🇹🇭",
+      "contentRating": "EVERYONE",
+      "tags": [
+        {
+          "text": "Thai",
+          "type": "default"
+        }
+      ],
+      "badges": [
+        {
+          "label": "Thai",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#4A90E2"
+        }
+      ],
+      "capabilities": 117,
+      "intents": 21,
+      "developers": [
+        {
+          "name": "Paperback Community",
+          "github": "https://github.com/MrHackPCs"
+        }
+      ]
+    },
+    {
+      "id": "MangaBlackCat",
+      "name": "MangaBlackCat",
+      "author": "Paperback Community",
+      "desc": "Extension that pulls manga from mangablackcat.com (Thai translation)",
+      "description": "Extension that pulls manga from mangablackcat.com (Thai translation)",
+      "website": "https://mangablackcat.com",
+      "websiteBaseURL": "https://mangablackcat.com",
       "version": "1.0.0",
       "icon": "icon.png",
       "language": "🇹🇭",

@@ -172,11 +172,45 @@ const SOURCES = [
                 github: 'https://github.com/MrHackPCs'
             }
         ]
+    },
+    {
+        id: 'MangaBlackCat',
+        name: 'MangaBlackCat',
+        author: 'Paperback Community',
+        desc: 'Extension that pulls manga from mangablackcat.com (Thai translation)',
+        description: 'Extension that pulls manga from mangablackcat.com (Thai translation)',
+        website: 'https://mangablackcat.com',
+        websiteBaseURL: 'https://mangablackcat.com',
+        version: '1.0.0',
+        icon: 'icon.png',
+        language: '🇹🇭',
+        contentRating: 'EVERYONE',
+        tags: [
+            {
+                text: 'Thai',
+                type: 'default'
+            }
+        ],
+        badges: [
+            {
+                label: 'Thai',
+                textColor: '#FFFFFF',
+                backgroundColor: '#4A90E2'
+            }
+        ],
+        capabilities: 117,
+        intents: 21,
+        developers: [
+            {
+                name: 'Paperback Community',
+                github: 'https://github.com/MrHackPCs'
+            }
+        ]
     }
 ]
 
 async function build() {
-    console.log('🚀 Building 5-Source Paperback Repository (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga)...')
+    console.log('🚀 Building 6-Source Paperback Repository (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga, MangaBlackCat)...')
 
     const distDir = path.join(__dirname, 'public')
     const v9Dir = path.join(distDir, '0.9')
@@ -267,7 +301,7 @@ if (typeof globalThis !== 'undefined') {
         },
         repository: {
             name: "PaperBack Thai Source",
-            description: "PaperBack Thai Source — Paperback extensions for Thai manga (Snap-Manga, Flash-Manga, MangaKimi, NekoPost & Chibi-Manga)!"
+            description: "PaperBack Thai Source — Paperback extensions for Thai manga (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga & MangaBlackCat)!"
         },
         sources: SOURCES
     }
@@ -276,7 +310,7 @@ if (typeof globalThis !== 'undefined') {
     fs.writeFileSync(path.join(distDir, 'versioning.json'), versioningJson)
     fs.writeFileSync(path.join(v9Dir, 'versioning.json'), versioningJson)
     fs.writeFileSync(path.join(v8Dir, 'versioning.json'), versioningJson)
-    console.log('\n✔ Generated Universal versioning.json with all 5 sources')
+    console.log(`\n✔ Generated Universal versioning.json with all ${SOURCES.length} sources`)
 
     // 4. Fetch the official NetSky web page and adapt it
     console.log('Fetching NetSky 0.9 web app template...')
@@ -291,7 +325,7 @@ if (typeof globalThis !== 'undefined') {
     if (templateHtml) {
         templateHtml = templateHtml
             .replace(/Netsky's Extensions \(0\.9\)/g, "PaperBack Thai Source")
-            .replace(/Netsky's extensions for 0\.9!/g, "PaperBack Thai Source (Snap-Manga, Flash-Manga, MangaKimi, NekoPost & Chibi-Manga)!")
+            .replace(/Netsky's extensions for 0\.9!/g, "PaperBack Thai Source (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga & MangaBlackCat)!")
             .replace(/https:\/\/thenetsky\.github\.io\/netskys-extensions\/0\.9/g, "https://mrhackpcs.github.io/paperback-thai-source")
 
         fs.writeFileSync(path.join(distDir, 'index.html'), templateHtml)
@@ -300,7 +334,7 @@ if (typeof globalThis !== 'undefined') {
         console.log('✔ Generated exact NetSky web app interface')
     }
 
-    console.log('\n🎉 5-Source build complete!')
+    console.log(`\n🎉 ${SOURCES.length}-Source build complete!`)
 }
 
 build().catch(err => {
