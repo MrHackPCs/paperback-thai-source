@@ -206,11 +206,54 @@ const SOURCES = [
                 github: 'https://github.com/MrHackPCs'
             }
         ]
+    },
+    {
+        id: 'WhyToon',
+        name: 'WhyToon',
+        author: 'Paperback Community',
+        desc: 'Extension that pulls manga from whytoon.com (Thai translation & BL manhwa)',
+        description: 'Extension that pulls manga from whytoon.com (Thai translation & BL manhwa)',
+        website: 'https://whytoon.com',
+        websiteBaseURL: 'https://whytoon.net',
+        version: '1.0.0',
+        icon: 'icon.png',
+        language: '🇹🇭',
+        contentRating: 'EVERYONE',
+        tags: [
+            {
+                text: 'Thai',
+                type: 'default'
+            },
+            {
+                text: 'BL',
+                type: 'default'
+            }
+        ],
+        badges: [
+            {
+                label: 'Thai',
+                textColor: '#FFFFFF',
+                backgroundColor: '#4A90E2'
+            },
+            {
+                label: 'BL',
+                textColor: '#FFFFFF',
+                backgroundColor: '#E91E63'
+            }
+        ],
+        capabilities: 117,
+        intents: 21,
+        developers: [
+            {
+                name: 'Paperback Community',
+                github: 'https://github.com/MrHackPCs'
+            }
+        ]
     }
 ]
 
 async function build() {
-    console.log('🚀 Building 6-Source Paperback Repository (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga, MangaBlackCat)...')
+    console.log('🚀 Building 7-Source Paperback Repository (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga, MangaBlackCat, WhyToon)...')
 
     const distDir = path.join(__dirname, 'public')
     const v9Dir = path.join(distDir, '0.9')
@@ -301,7 +344,7 @@ if (typeof globalThis !== 'undefined') {
         },
         repository: {
             name: "PaperBack Thai Source",
-            description: "PaperBack Thai Source — Paperback extensions for Thai manga (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga & MangaBlackCat)!"
+            description: "PaperBack Thai Source — Paperback extensions for Thai manga (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga, MangaBlackCat & WhyToon)!"
         },
         sources: SOURCES
     }
@@ -325,7 +368,7 @@ if (typeof globalThis !== 'undefined') {
     if (templateHtml) {
         templateHtml = templateHtml
             .replace(/Netsky's Extensions \(0\.9\)/g, "PaperBack Thai Source")
-            .replace(/Netsky's extensions for 0\.9!/g, "PaperBack Thai Source (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga & MangaBlackCat)!")
+            .replace(/Netsky's extensions for 0\.9!/g, "PaperBack Thai Source (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga, MangaBlackCat & WhyToon)!")
             .replace(/https:\/\/thenetsky\.github\.io\/netskys-extensions\/0\.9/g, "https://mrhackpcs.github.io/paperback-thai-source")
 
         fs.writeFileSync(path.join(distDir, 'index.html'), templateHtml)

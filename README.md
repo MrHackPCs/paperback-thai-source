@@ -3,16 +3,17 @@
 Custom repository for the **[Paperback](https://paperback.moe)** iOS manga reader app containing high quality Thai manga sources.
 
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Active-brightgreen)](https://mrhackpcs.github.io/paperback-thai-source/)
-[![Sources](https://img.shields.io/badge/Sources-6%20Active-blue)](https://mrhackpcs.github.io/paperback-thai-source/versioning.json)
+[![Sources](https://img.shields.io/badge/Sources-7%20Active-blue)](https://mrhackpcs.github.io/paperback-thai-source/versioning.json)
 [![Paperback Compatibility](https://img.shields.io/badge/Paperback-v0.8%20%7C%20v0.9-orange)](https://paperback.moe)
 
 ---
 
-## 📚 Included Sources (6 Sources)
+## 📚 Included Sources (7 Sources)
 
 | Source | Website | Status | Description |
 | :--- | :--- | :--- | :--- |
-| **MangaBlackCat** | `https://mangablackcat.com` | ✅ Active (New) | High-speed Thai manga & manhwa reader with full chapter archive |
+| **WhyToon** | `https://whytoon.com` / `https://whytoon.net` | ✅ Active (New) | Online BL (Boys Love) manhwa & Thai translation webtoons |
+| **MangaBlackCat** | `https://mangablackcat.com` | ✅ Active | High-speed Thai manga & manhwa reader with full chapter archive |
 | **Snap-Manga** | `https://www.snap-manga.com` | ✅ Active | Thai translation manga & manhwa |
 | **Flash-Manga** | `https://www.flash-manga.net` | ✅ Active | Thai translation manga catalog |
 | **MangaKimi** | `https://www.mangakimi.com` | ✅ Active | High speed Thai manga & manhwa |
@@ -44,6 +45,15 @@ Custom repository for the **[Paperback](https://paperback.moe)** iOS manga reade
 ---
 
 ## 📝 Recent Updates & Changelog
+
+### 2026-11-11
+* 🆕 **Added WhyToon Source** (`v1.0.0`):
+  - Full support for [whytoon.com](https://whytoon.com/) (and active mirror `whytoon.net`).
+  - **Homepage Sections**: อัปเดตล่าสุด (Latest Updates), ฮิตยอดนิยม (Hot / Popular), & ท็อป BL (Top Boys Love slider).
+  - **Search**: Fast keyword search via `/search/manga?keyword=...`.
+  - **Chapter List & Reader**: Direct chapter parsing and clean high-resolution webp image reader extraction.
+  - **Cloudflare Bypass**: Implemented mobile Safari request headers.
+* 📦 Verified and rebuilt all 7 sources with sandboxed simulation tests in Node.js `vm.createContext`.
 
 ### 2026-09-28
 * 🆕 **Added MangaBlackCat Source** (`v1.0.0`):
