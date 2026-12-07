@@ -15182,12 +15182,12 @@ var _Sources = (() => {
     App.createCheerioAPI = (html3) => load(html3);
   }
   var WhyToonInfo = {
-    version: "1.0.0",
-    name: "WhyToon",
+    version: "1.0.1",
+    name: "WhyToon (.net)",
     icon: "icon.png",
     author: "Paperback Community",
     authorWebsite: "https://github.com/MrHackPCs",
-    description: "Extension that pulls manga from whytoon.com (Thai translation & BL manhwa)",
+    description: "Extension that pulls manga from whytoon.net (Thai translation & BL manhwa)",
     contentRating: import_types2.ContentRating.EVERYONE,
     websiteBaseURL: WHYTOON_DOMAIN,
     sourceIntents: import_types2.SourceIntents.MANGA_CHAPTERS | import_types2.SourceIntents.HOMEPAGE_SECTIONS | import_types2.SourceIntents.MANGA_SEARCH | import_types2.SourceIntents.CLOUDFLARE_BYPASS_REQUIRED
@@ -15321,7 +15321,7 @@ var _Sources = (() => {
           const id = idMatch ? decodeURIComponent(idMatch[1]) : "";
           if (!id) return;
           const imgTag = $home(el).find("img").first();
-          const image = imgTag.attr("data-original") || imgTag.attr("src") || "";
+          const image = normalizeUrl(imgTag.attr("data-original") || imgTag.attr("src") || "");
           const title = $home(el).attr("title") || $home(el).find("p").first().text().trim() || id;
           sliderTiles.push(
             App.createMangaTile({

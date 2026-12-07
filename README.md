@@ -3,16 +3,17 @@
 Custom repository for the **[Paperback](https://paperback.moe)** iOS manga reader app containing high quality Thai manga sources.
 
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Active-brightgreen)](https://mrhackpcs.github.io/paperback-thai-source/)
-[![Sources](https://img.shields.io/badge/Sources-7%20Active-blue)](https://mrhackpcs.github.io/paperback-thai-source/versioning.json)
+[![Sources](https://img.shields.io/badge/Sources-8%20Active-blue)](https://mrhackpcs.github.io/paperback-thai-source/versioning.json)
 [![Paperback Compatibility](https://img.shields.io/badge/Paperback-v0.8%20%7C%20v0.9-orange)](https://paperback.moe)
 
 ---
 
-## 📚 Included Sources (7 Sources)
+## 📚 Included Sources (8 Sources)
 
 | Source | Website | Status | Description |
 | :--- | :--- | :--- | :--- |
-| **WhyToon** | `https://whytoon.com` / `https://whytoon.net` | ✅ Active (New) | Online BL (Boys Love) manhwa & Thai translation webtoons |
+| **WhyToon (.com)** | `https://whytoon.com` | ✅ Active (New) | Online BL (Boys Love) manhwa & Thai translation webtoons (Next.js / tRPC) |
+| **WhyToon (.net)** | `https://whytoon.net` | ✅ Active | Online BL (Boys Love) manhwa & Thai translation webtoons |
 | **MangaBlackCat** | `https://mangablackcat.com` | ✅ Active | High-speed Thai manga & manhwa reader with full chapter archive |
 | **Snap-Manga** | `https://www.snap-manga.com` | ✅ Active | Thai translation manga & manhwa |
 | **Flash-Manga** | `https://www.flash-manga.net` | ✅ Active | Thai translation manga catalog |

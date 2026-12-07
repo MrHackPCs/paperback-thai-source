@@ -1,5 +1,4 @@
 export const WHYTOON_DOMAIN = 'https://whytoon.net'
-export const WHYTOON_ALT_DOMAIN = 'https://whytoon.com'
 
 /**
  * Normalizes URL by prepending base domain if relative

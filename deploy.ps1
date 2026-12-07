@@ -1,7 +1,7 @@
 # Automated Build, Test, and Deploy script for Paperback Extensions
 
 Write-Host "========================================================" -ForegroundColor Cyan
-Write-Host "  Paperback Repository Deployment (7 Sources)" -ForegroundColor Cyan
+Write-Host "  Paperback Repository Deployment (8 Sources)" -ForegroundColor Cyan
 Write-Host "========================================================" -ForegroundColor Cyan
 
 # Step 1: Build

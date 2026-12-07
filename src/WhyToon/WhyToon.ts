@@ -14,7 +14,7 @@ import {
     SourceManga
 } from '@paperback/types'
 import * as cheerio from 'cheerio'
-import { WHYTOON_DOMAIN } from './WhyToonHelper'
+import { WHYTOON_DOMAIN, normalizeUrl } from './WhyToonHelper'
 import { WhyToonParser } from './WhyToonParser'
 
 // Ensure App.createCheerioAPI is always available if anything calls it
@@ -23,12 +23,12 @@ if (typeof App !== 'undefined' && !App.createCheerioAPI) {
 }
 
 export const WhyToonInfo: SourceInfo = {
-    version: '1.0.0',
-    name: 'WhyToon',
+    version: '1.0.1',
+    name: 'WhyToon (.net)',
     icon: 'icon.png',
     author: 'Paperback Community',
     authorWebsite: 'https://github.com/MrHackPCs',
-    description: 'Extension that pulls manga from whytoon.com (Thai translation & BL manhwa)',
+    description: 'Extension that pulls manga from whytoon.net (Thai translation & BL manhwa)',
     contentRating: ContentRating.EVERYONE,
     websiteBaseURL: WHYTOON_DOMAIN,
     sourceIntents:
@@ -193,7 +193,7 @@ export class WhyToon extends Source {
                 if (!id) return
 
                 const imgTag = $home(el).find('img').first()
-                const image = imgTag.attr('data-original') || imgTag.attr('src') || ''
+                const image = normalizeUrl(imgTag.attr('data-original') || imgTag.attr('src') || '')
                 const title = $home(el).attr('title') || $home(el).find('p').first().text().trim() || id
 
                 sliderTiles.push(
