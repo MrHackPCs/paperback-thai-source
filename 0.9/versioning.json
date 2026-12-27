@@ -1,32 +1,22 @@
 {
-  "buildTime": "2026-12-07T05:43:19.042Z",
+  "buildTime": "2026-12-27T17:30:35.530Z",
   "builtWith": {
-    "toolchain": "0.8.7",
-    "types": "0.8.7"
+    "toolchain": "1.0.0-alpha.95",
+    "types": "1.0.0-alpha.95"
   },
   "repository": {
-    "name": "PaperBack Thai Source",
-    "description": "PaperBack Thai Source — Paperback extensions for Thai manga (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga, MangaBlackCat, WhyToon .net & WhyToon .com)!"
+    "name": "PaperBack Thai Source (0.9)",
+    "description": "PaperBack Thai Source — Paperback 0.9 extensions for Thai manga (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga, MangaBlackCat, WhyToon .net & WhyToon .com)!"
   },
   "sources": [
     {
       "id": "SnapManga",
       "name": "Snap-Manga",
-      "author": "Paperback Community",
-      "desc": "Extension that pulls manga from snap-manga.com (Thai translation)",
       "description": "Extension that pulls manga from snap-manga.com (Thai translation)",
-      "website": "https://www.snap-manga.com",
-      "websiteBaseURL": "https://www.snap-manga.com",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "icon": "icon.png",
-      "language": "🇹🇭",
-      "contentRating": "EVERYONE",
-      "tags": [
-        {
-          "text": "Thai",
-          "type": "default"
-        }
-      ],
+      "language": "th",
+      "contentRating": "SAFE",
       "badges": [
         {
           "label": "Thai",
@@ -34,8 +24,12 @@
           "backgroundColor": "#4A90E2"
         }
       ],
-      "capabilities": 117,
-      "intents": 21,
+      "capabilities": [
+        1,
+        4,
+        16,
+        64
+      ],
       "developers": [
         {
           "name": "Paperback Community",
@@ -46,21 +40,11 @@
     {
       "id": "FlashManga",
       "name": "Flash-Manga",
-      "author": "Paperback Community",
-      "desc": "Extension that pulls manga from flash-manga.net (Thai translation)",
       "description": "Extension that pulls manga from flash-manga.net (Thai translation)",
-      "website": "https://www.flash-manga.net",
-      "websiteBaseURL": "https://www.flash-manga.net",
-      "version": "1.0.5",
+      "version": "1.1.0",
       "icon": "icon.png",
-      "language": "🇹🇭",
-      "contentRating": "EVERYONE",
-      "tags": [
-        {
-          "text": "Thai",
-          "type": "default"
-        }
-      ],
+      "language": "th",
+      "contentRating": "SAFE",
       "badges": [
         {
           "label": "Thai",
@@ -68,8 +52,12 @@
           "backgroundColor": "#4A90E2"
         }
       ],
-      "capabilities": 117,
-      "intents": 21,
+      "capabilities": [
+        1,
+        4,
+        16,
+        64
+      ],
       "developers": [
         {
           "name": "Paperback Community",
@@ -80,21 +68,11 @@
     {
       "id": "MangaKimi",
       "name": "MangaKimi",
-      "author": "Paperback Community",
-      "desc": "Extension that pulls manga from mangakimi.com (Thai translation)",
       "description": "Extension that pulls manga from mangakimi.com (Thai translation)",
-      "website": "https://www.mangakimi.com",
-      "websiteBaseURL": "https://www.mangakimi.com",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "icon": "icon.png",
-      "language": "🇹🇭",
-      "contentRating": "EVERYONE",
-      "tags": [
-        {
-          "text": "Thai",
-          "type": "default"
-        }
-      ],
+      "language": "th",
+      "contentRating": "SAFE",
       "badges": [
         {
           "label": "Thai",
@@ -102,8 +80,12 @@
           "backgroundColor": "#4A90E2"
         }
       ],
-      "capabilities": 117,
-      "intents": 21,
+      "capabilities": [
+        1,
+        4,
+        16,
+        64
+      ],
       "developers": [
         {
           "name": "Paperback Community",
@@ -114,21 +96,11 @@
     {
       "id": "NekoPost",
       "name": "NekoPost",
-      "author": "Paperback Community",
-      "desc": "Extension that pulls manga from nekopost.net/manga (Thai translation & community)",
       "description": "Extension that pulls manga from nekopost.net/manga (Thai translation & community)",
-      "website": "https://www.nekopost.net/manga",
-      "websiteBaseURL": "https://www.nekopost.net/manga",
-      "version": "1.0.2",
+      "version": "1.1.0",
       "icon": "icon.png",
-      "language": "🇹🇭",
-      "contentRating": "EVERYONE",
-      "tags": [
-        {
-          "text": "Thai",
-          "type": "default"
-        }
-      ],
+      "language": "th",
+      "contentRating": "SAFE",
       "badges": [
         {
           "label": "Thai",
@@ -136,8 +108,12 @@
           "backgroundColor": "#4A90E2"
         }
       ],
-      "capabilities": 117,
-      "intents": 21,
+      "capabilities": [
+        1,
+        4,
+        16,
+        64
+      ],
       "developers": [
         {
           "name": "Paperback Community",
@@ -148,21 +124,11 @@
     {
       "id": "ChibiManga",
       "name": "Chibi-Manga",
-      "author": "Paperback Community",
-      "desc": "Extension that pulls manga from chibi-manga.com (Thai translation)",
       "description": "Extension that pulls manga from chibi-manga.com (Thai translation)",
-      "website": "https://chibi-manga.com",
-      "websiteBaseURL": "https://chibi-manga.com",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "icon": "icon.png",
-      "language": "🇹🇭",
-      "contentRating": "EVERYONE",
-      "tags": [
-        {
-          "text": "Thai",
-          "type": "default"
-        }
-      ],
+      "language": "th",
+      "contentRating": "SAFE",
       "badges": [
         {
           "label": "Thai",
@@ -170,8 +136,12 @@
           "backgroundColor": "#4A90E2"
         }
       ],
-      "capabilities": 117,
-      "intents": 21,
+      "capabilities": [
+        1,
+        4,
+        16,
+        64
+      ],
       "developers": [
         {
           "name": "Paperback Community",
@@ -182,21 +152,11 @@
     {
       "id": "MangaBlackCat",
       "name": "MangaBlackCat",
-      "author": "Paperback Community",
-      "desc": "Extension that pulls manga from mangablackcat.com (Thai translation)",
       "description": "Extension that pulls manga from mangablackcat.com (Thai translation)",
-      "website": "https://mangablackcat.com",
-      "websiteBaseURL": "https://mangablackcat.com",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "icon": "icon.png",
-      "language": "🇹🇭",
-      "contentRating": "EVERYONE",
-      "tags": [
-        {
-          "text": "Thai",
-          "type": "default"
-        }
-      ],
+      "language": "th",
+      "contentRating": "SAFE",
       "badges": [
         {
           "label": "Thai",
@@ -204,8 +164,12 @@
           "backgroundColor": "#4A90E2"
         }
       ],
-      "capabilities": 117,
-      "intents": 21,
+      "capabilities": [
+        1,
+        4,
+        16,
+        64
+      ],
       "developers": [
         {
           "name": "Paperback Community",
@@ -216,25 +180,11 @@
     {
       "id": "WhyToon",
       "name": "WhyToon (.net)",
-      "author": "Paperback Community",
-      "desc": "Extension that pulls manga from whytoon.net (Thai translation & BL manhwa)",
       "description": "Extension that pulls manga from whytoon.net (Thai translation & BL manhwa)",
-      "website": "https://whytoon.net",
-      "websiteBaseURL": "https://whytoon.net",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "icon": "icon.png",
-      "language": "🇹🇭",
-      "contentRating": "EVERYONE",
-      "tags": [
-        {
-          "text": "Thai",
-          "type": "default"
-        },
-        {
-          "text": "BL",
-          "type": "default"
-        }
-      ],
+      "language": "th",
+      "contentRating": "SAFE",
       "badges": [
         {
           "label": "Thai",
@@ -247,8 +197,12 @@
           "backgroundColor": "#E91E63"
         }
       ],
-      "capabilities": 117,
-      "intents": 21,
+      "capabilities": [
+        1,
+        4,
+        16,
+        64
+      ],
       "developers": [
         {
           "name": "Paperback Community",
@@ -259,25 +213,11 @@
     {
       "id": "WhyToonCom",
       "name": "WhyToon (.com)",
-      "author": "Paperback Community",
-      "desc": "Extension that pulls manga from whytoon.com (Thai translation & BL manhwa)",
       "description": "Extension that pulls manga from whytoon.com (Thai translation & BL manhwa)",
-      "website": "https://whytoon.com",
-      "websiteBaseURL": "https://whytoon.com",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "icon": "icon.png",
-      "language": "🇹🇭",
-      "contentRating": "EVERYONE",
-      "tags": [
-        {
-          "text": "Thai",
-          "type": "default"
-        },
-        {
-          "text": "BL",
-          "type": "default"
-        }
-      ],
+      "language": "th",
+      "contentRating": "SAFE",
       "badges": [
         {
           "label": "Thai",
@@ -290,8 +230,12 @@
           "backgroundColor": "#E91E63"
         }
       ],
-      "capabilities": 117,
-      "intents": 21,
+      "capabilities": [
+        1,
+        4,
+        16,
+        64
+      ],
       "developers": [
         {
           "name": "Paperback Community",

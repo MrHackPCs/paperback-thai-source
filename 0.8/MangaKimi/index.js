@@ -15195,7 +15195,7 @@ var _Sources = (() => {
     App.createCheerioAPI = (html3) => load(html3);
   }
   var MangaKimiInfo = {
-    version: "1.0.0",
+    version: "1.1.0",
     name: "MangaKimi",
     icon: "icon.png",
     author: "Paperback Community",
