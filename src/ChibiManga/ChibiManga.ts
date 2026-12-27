@@ -23,7 +23,7 @@ if (typeof App !== 'undefined' && !App.createCheerioAPI) {
 }
 
 export const ChibiMangaInfo: SourceInfo = {
-    version: '1.0.0',
+    version: '1.1.0',
     name: 'Chibi-Manga',
     icon: 'icon.png',
     author: 'Paperback Community',

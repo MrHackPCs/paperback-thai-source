@@ -23,7 +23,7 @@ if (typeof App !== 'undefined' && !App.createCheerioAPI) {
 }
 
 export const MangaBlackCatInfo: SourceInfo = {
-    version: '1.0.0',
+    version: '1.1.0',
     name: 'MangaBlackCat',
     icon: 'icon.png',
     author: 'Paperback Community',

@@ -1,0 +1,671 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+/**
+ * Runtime adapter that wraps a Paperback 0.8 Source class so it runs natively
+ * on Paperback 0.9 (@paperback/types 1.0.0-alpha.95) without duplicating source code.
+ */
+
+interface PB09Cookie {
+    name: string
+    value: string
+    domain: string
+    path?: string
+    created?: Date
+    expires?: Date
+}
+
+interface PB09Request {
+    url: string
+    method: string
+    headers?: Record<string, string>
+    body?: ArrayBuffer | object | string
+    cookies?: Record<string, string>
+}
+
+interface PB09Response {
+    readonly url: string
+    readonly headers: Record<string, string>
+    readonly status: number
+    readonly mimeType?: string
+    readonly cookies: PB09Cookie[]
+}
+
+interface PB09Application {
+    registerInterceptor(id: string, reqSelector: any, resSelector: any): void
+    unregisterInterceptor(id: string): void
+    scheduleRequest(request: PB09Request): Promise<[PB09Response, ArrayBuffer]>
+    arrayBufferToUTF8String(buffer: ArrayBuffer): string
+    getState(key: string): any
+    setState(value: any, key: string): void
+    sleep(seconds: number): Promise<void>
+    Selector(obj: object, symbol: string): any
+}
+
+declare const Application: PB09Application
+
+const COOKIE_STATE_KEY = 'cookie_store_cookies'
+
+export class CloudflareError extends Error {
+    readonly type = 'cloudflareError'
+    readonly resolutionRequest: PB09Request
+
+    constructor(resolutionRequest: PB09Request, message = 'Cloudflare bypass is required') {
+        super(message)
+        this.resolutionRequest = resolutionRequest
+    }
+}
+
+function parseUrlParts(url: string): { hostname: string; pathname: string } | null {
+    const match = url.match(/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\/([^/?#]+)([^?#]*)/)
+    if (!match) return null
+    const hostPort = match[1].includes('@') ? match[1].split('@').pop() || '' : match[1]
+    const hostname = hostPort.replace(/:\d+$/, '').toLowerCase()
+    const pathname = match[2] ? (match[2].startsWith('/') ? match[2] : `/${match[2]}`) : '/'
+    return hostname ? { hostname, pathname } : null
+}
+
+function convert08RequestTo09(request: any, stripUserAgent = false): PB09Request {
+    let url = String(request?.url ?? '')
+    if (request?.param) {
+        url += String(request.param)
+    }
+
+    const headers: Record<string, string> = {}
+    if (request?.headers && typeof request.headers === 'object') {
+        for (const [k, v] of Object.entries(request.headers)) {
+            if (stripUserAgent && k.toLowerCase() === 'user-agent') continue
+            if (v !== undefined && v !== null) headers[k] = String(v)
+        }
+    }
+
+    const cookies: Record<string, string> = {}
+    if (Array.isArray(request?.cookies)) {
+        for (const c of request.cookies) {
+            if (c?.name) cookies[c.name] = String(c.value ?? '')
+        }
+    } else if (request?.cookies && typeof request.cookies === 'object') {
+        for (const [k, v] of Object.entries(request.cookies)) {
+            cookies[k] = String(v ?? '')
+        }
+    }
+
+    const out: PB09Request = {
+        url,
+        method: request?.method || 'GET'
+    }
+    if (Object.keys(headers).length > 0) out.headers = headers
+    if (request?.data !== undefined) out.body = request.data
+    if (Object.keys(cookies).length > 0) out.cookies = cookies
+    return out
+}
+
+class PB09CookieStore {
+    private store: Record<string, PB09Cookie> = {}
+
+    register(): void {
+        this.load()
+        Application.registerInterceptor(
+            'cookie_store',
+            Application.Selector(this, 'interceptRequest'),
+            Application.Selector(this, 'interceptResponse')
+        )
+    }
+
+    setCookie(cookie: PB09Cookie): void {
+        const key = this.cookieKey(cookie)
+        if (this.isExpired(cookie)) {
+            delete this.store[key]
+        } else {
+            this.store[key] = cookie
+        }
+        this.save()
+    }
+
+    async interceptRequest(request: PB09Request): Promise<PB09Request> {
+        const matched = this.cookiesForUrl(request.url)
+        if (matched.length > 0) {
+            const merged: Record<string, string> = {}
+            for (const c of matched) merged[c.name] = c.value
+            request.cookies = { ...merged, ...(request.cookies ?? {}) }
+        }
+        return request
+    }
+
+    async interceptResponse(_request: PB09Request, response: PB09Response, data: ArrayBuffer): Promise<ArrayBuffer> {
+        if (Array.isArray(response.cookies) && response.cookies.length > 0) {
+            for (const c of response.cookies) {
+                const key = this.cookieKey(c)
+                if (this.isExpired(c)) {
+                    delete this.store[key]
+                } else {
+                    this.store[key] = c
+                }
+            }
+            this.save()
+        }
+        return data
+    }
+
+    private cookiesForUrl(url: string): PB09Cookie[] {
+        const parsed = parseUrlParts(url)
+        if (!parsed) return []
+
+        const hostParts = parsed.hostname.split('.')
+        const matched: Record<string, { cookie: PB09Cookie; pathLen: number }> = {}
+        let dirty = false
+
+        for (const [key, raw] of Object.entries(this.store)) {
+            const cookie: PB09Cookie = {
+                ...raw,
+                expires: raw.expires ? new Date(raw.expires) : undefined
+            }
+            if (this.isExpired(cookie)) {
+                delete this.store[key]
+                dirty = true
+                continue
+            }
+
+            const domainParts = this.cleanDomain(cookie.domain).split('.').filter(Boolean)
+            if (domainParts.length === 0 || hostParts.length < domainParts.length) continue
+
+            let domainOk = true
+            for (let i = 0; i < domainParts.length; i++) {
+                if (domainParts[domainParts.length - 1 - i] !== hostParts[hostParts.length - 1 - i]) {
+                    domainOk = false
+                    break
+                }
+            }
+            if (!domainOk) continue
+
+            const cPath = this.cleanPath(cookie.path)
+            const pathOk =
+                parsed.pathname === cPath ||
+                (parsed.pathname.startsWith(cPath) &&
+                    (cPath.endsWith('/') || parsed.pathname[cPath.length] === '/'))
+            if (!pathOk) continue
+
+            const prev = matched[cookie.name]
+            if (!prev || cPath.length > prev.pathLen) {
+                matched[cookie.name] = { cookie, pathLen: cPath.length }
+            }
+        }
+
+        if (dirty) this.save()
+        return Object.values(matched).map((x) => x.cookie)
+    }
+
+    private cookieKey(c: PB09Cookie): string {
+        return `${c.name}-${this.cleanDomain(c.domain)}-${this.cleanPath(c.path)}`
+    }
+
+    private cleanDomain(domain: string): string {
+        return String(domain || '').replace(/^(www)?\.?/i, '').toLowerCase()
+    }
+
+    private cleanPath(p?: string): string {
+        if (!p) return '/'
+        return p.startsWith('/') ? p : `/${p}`
+    }
+
+    private isExpired(c: PB09Cookie): boolean {
+        if (!c.expires) return false
+        const t = c.expires instanceof Date ? c.expires.getTime() : new Date(c.expires).getTime()
+        return !isNaN(t) && t <= Date.now()
+    }
+
+    private load(): void {
+        try {
+            const saved = Application.getState(COOKIE_STATE_KEY)
+            if (!Array.isArray(saved)) return
+            for (const c of saved) {
+                if (c?.name && !this.isExpired(c)) {
+                    this.store[this.cookieKey(c)] = c
+                }
+            }
+        } catch {
+            // Ignore state load failures in restricted environments
+        }
+    }
+
+    private save(): void {
+        try {
+            const persistable = Object.values(this.store).filter((c) => c.expires && !this.isExpired(c))
+            Application.setState(persistable, COOKIE_STATE_KEY)
+        } catch {
+            // Ignore state save failures
+        }
+    }
+}
+
+class PB09CloudflareInterceptor {
+    private getBypassRequest: () => Promise<PB09Request>
+
+    constructor(getBypassRequest: () => Promise<PB09Request>) {
+        this.getBypassRequest = getBypassRequest
+    }
+
+    register(): void {
+        Application.registerInterceptor(
+            'cloudflare_interceptor',
+            Application.Selector(this, 'interceptRequest'),
+            Application.Selector(this, 'interceptResponse')
+        )
+    }
+
+    async interceptRequest(request: PB09Request): Promise<PB09Request> {
+        return request
+    }
+
+    async interceptResponse(_request: PB09Request, response: PB09Response, data: ArrayBuffer): Promise<ArrayBuffer> {
+        if (response.status === 403 || response.status === 503 || response.status === 429) {
+            const headers = response.headers || {}
+            let server = ''
+            let cfMitigated = ''
+            for (const [k, v] of Object.entries(headers)) {
+                const lk = k.toLowerCase()
+                if (lk === 'server') server = String(v).toLowerCase()
+                if (lk === 'cf-mitigated') cfMitigated = String(v).toLowerCase()
+            }
+
+            const isCfHeader = server.includes('cloudflare') || cfMitigated === 'challenge'
+            let isCfBody = false
+            if (!isCfHeader && (response.status === 403 || response.status === 503)) {
+                const snippet = Application.arrayBufferToUTF8String(data).slice(0, 2048)
+                isCfBody =
+                    snippet.includes('Just a moment') ||
+                    snippet.includes('cf-browser-verification') ||
+                    snippet.includes('challenge-platform')
+            }
+
+            if (isCfHeader || isCfBody) {
+                const bypassReq = await this.getBypassRequest()
+                throw new CloudflareError(bypassReq)
+            }
+        }
+        return data
+    }
+}
+
+function installAppShim(): void {
+    const g = globalThis as any
+    if (g.App) return
+
+    const appCompat: Record<string, any> = {
+        createRequestManager(info: any = {}) {
+            return {
+                requestsPerSecond: info.requestsPerSecond ?? 4,
+                requestTimeout: info.requestTimeout ?? 20000,
+                async schedule(request: any) {
+                    const req09 = convert08RequestTo09(request)
+                    const [response, buffer] = await Application.scheduleRequest(req09)
+                    return {
+                        request,
+                        headers: response.headers || {},
+                        status: response.status,
+                        data: Application.arrayBufferToUTF8String(buffer),
+                        get rawData() {
+                            return new Uint8Array(buffer)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    g.App = new Proxy(appCompat, {
+        get(target, prop) {
+            if (prop in target) return target[prop as string]
+            if (typeof prop === 'string' && prop.startsWith('create')) {
+                return (props: any) => props
+            }
+            return undefined
+        },
+        set(target, prop, value) {
+            target[prop as string] = value
+            return true
+        }
+    })
+}
+
+// Install 0.8 App shim before importing any 0.8 source module (no Application.* calls here)
+installAppShim()
+
+function extractText(value: any): string {
+    if (typeof value === 'string') return value
+    if (value && typeof value.text === 'string') return value.text
+    return ''
+}
+
+function mapContentRating(rating: any): 'SAFE' | 'MATURE' | 'ADULT' {
+    const upper = String(rating || '').toUpperCase()
+    if (upper === 'ADULT') return 'ADULT'
+    if (upper === 'MATURE') return 'MATURE'
+    return 'SAFE'
+}
+
+function mapSectionType(type: any): number {
+    if (type === 'featured') return 0 // DiscoverSectionType.featured
+    if (type === 'singleRowLarge') return 2 // DiscoverSectionType.prominentCarousel
+    return 1 // DiscoverSectionType.simpleCarousel
+}
+
+function normalizeLangCode(code: any): string {
+    const s = String(code || '').trim()
+    if (!s || s === '🇹🇭' || s.toLowerCase() === 'thai') return 'th'
+    return s
+}
+
+function normalizeRating(rating: any): number | undefined {
+    if (typeof rating !== 'number' || isNaN(rating) || rating < 0) return undefined
+    if (rating <= 1) return rating
+    if (rating <= 5) return Math.min(1, rating / 5)
+    return Math.min(1, rating / 10)
+}
+
+function mapTileToDiscoverItem(tile: any, sectionType: number, contentRating: 'SAFE' | 'MATURE' | 'ADULT'): any | null {
+    const mangaId = String(tile?.mangaId ?? tile?.id ?? '').trim()
+    const title = extractText(tile?.title).trim()
+    if (!mangaId || !title) return null
+
+    const imageUrl = String(tile?.image ?? '')
+    const subtitle = extractText(tile?.subtitleText ?? tile?.subtitle).trim() || undefined
+
+    if (sectionType === 0) {
+        return {
+            type: 'featuredCarouselItem',
+            mangaId,
+            imageUrl,
+            title,
+            supertitle: subtitle,
+            contentRating
+        }
+    }
+    if (sectionType === 2) {
+        return {
+            type: 'prominentCarouselItem',
+            mangaId,
+            imageUrl,
+            title,
+            subtitle,
+            contentRating
+        }
+    }
+    return {
+        type: 'simpleCarouselItem',
+        mangaId,
+        imageUrl,
+        title,
+        subtitle,
+        contentRating
+    }
+}
+
+function mapTileToSearchItem(tile: any, contentRating: 'SAFE' | 'MATURE' | 'ADULT'): any | null {
+    const mangaId = String(tile?.mangaId ?? tile?.id ?? '').trim()
+    const title = extractText(tile?.title).trim()
+    if (!mangaId || !title) return null
+
+    const imageUrl = String(tile?.image ?? '')
+    const subtitle = extractText(tile?.subtitleText ?? tile?.subtitle).trim() || undefined
+
+    return {
+        mangaId,
+        imageUrl,
+        title,
+        subtitle,
+        contentRating
+    }
+}
+
+export class Paperback09Adapter {
+    private SourceCtor: new (cheerio?: any) => any
+    private sourceInfo: any
+    private legacySource: any = null
+    private cookieStore = new PB09CookieStore()
+    private cloudflareInterceptor: PB09CloudflareInterceptor | null = null
+    private sectionItemsCache = new Map<string, any[]>()
+    private sectionContainsMore = new Map<string, boolean>()
+
+    constructor(SourceCtor: new (cheerio?: any) => any, sourceInfo: any) {
+        this.SourceCtor = SourceCtor
+        this.sourceInfo = sourceInfo
+    }
+
+    private ensureLegacy(): any {
+        if (!this.legacySource) {
+            installAppShim()
+            this.legacySource = new this.SourceCtor(undefined)
+        }
+        return this.legacySource
+    }
+
+    async initialise(): Promise<void> {
+        const legacy = this.ensureLegacy()
+        this.cookieStore.register()
+
+        this.cloudflareInterceptor = new PB09CloudflareInterceptor(async () => {
+            if (typeof legacy.getCloudflareBypassRequestAsync === 'function') {
+                const req = await legacy.getCloudflareBypassRequestAsync()
+                return convert08RequestTo09(req, true)
+            }
+            if (typeof legacy.getCloudflareBypassRequest === 'function') {
+                const req = legacy.getCloudflareBypassRequest()
+                return convert08RequestTo09(req, true)
+            }
+            return {
+                url: this.sourceInfo?.websiteBaseURL || '',
+                method: 'GET'
+            }
+        })
+        this.cloudflareInterceptor.register()
+    }
+
+    getMangaShareUrl(mangaId: string): string {
+        const legacy = this.ensureLegacy()
+        if (typeof legacy.getMangaShareUrl === 'function') {
+            return legacy.getMangaShareUrl(mangaId)
+        }
+        return `${this.sourceInfo?.websiteBaseURL || ''}/manga/${mangaId}`
+    }
+
+    async getDiscoverSections(): Promise<any[]> {
+        const legacy = this.ensureLegacy()
+        const order: string[] = []
+        const byId = new Map<string, any>()
+
+        await legacy.getHomePageSections?.((section: any) => {
+            if (!section?.id) return
+            if (!byId.has(section.id)) {
+                order.push(section.id)
+            }
+            byId.set(section.id, section)
+            this.sectionContainsMore.set(section.id, section.containsMoreItems !== false)
+            if (Array.isArray(section.items) && section.items.length > 0) {
+                this.sectionItemsCache.set(section.id, section.items)
+            }
+        })
+
+        return order.map((id) => {
+            const sec = byId.get(id)
+            return {
+                id: sec.id,
+                title: sec.title,
+                type: mapSectionType(sec.type)
+            }
+        })
+    }
+
+    async getDiscoverSectionItems(section: any, metadata?: any): Promise<{ items: any[]; metadata?: any }> {
+        const legacy = this.ensureLegacy()
+        const contentRating = mapContentRating(this.sourceInfo?.contentRating)
+        const sectionType = typeof section?.type === 'number' ? section.type : 1
+        const containsMore = this.sectionContainsMore.get(section.id)
+
+        if (!metadata) {
+            let cached = this.sectionItemsCache.get(section.id)
+            if ((!cached || cached.length === 0) && containsMore === false) {
+                await this.getDiscoverSections()
+                cached = this.sectionItemsCache.get(section.id)
+            }
+            if (cached && cached.length > 0) {
+                const items = cached
+                    .map((t) => mapTileToDiscoverItem(t, sectionType, contentRating))
+                    .filter(Boolean)
+                // Clear cache after serving page 1 so pull-to-refresh fetches fresh data
+                this.sectionItemsCache.delete(section.id)
+                return {
+                    items,
+                    metadata: containsMore === false ? undefined : { page: 2 }
+                }
+            }
+        }
+
+        if (containsMore === false) {
+            return { items: [], metadata: undefined }
+        }
+
+        const paged = await legacy.getViewMoreItems?.(section.id, metadata)
+        const rawResults = Array.isArray(paged?.results) ? paged.results : []
+        const items = rawResults
+            .map((t: any) => mapTileToDiscoverItem(t, sectionType, contentRating))
+            .filter(Boolean)
+
+        return {
+            items,
+            metadata: paged?.metadata
+        }
+    }
+
+    async getMangaDetails(mangaId: string): Promise<any> {
+        const legacy = this.ensureLegacy()
+        const raw = await legacy.getMangaDetails(mangaId)
+        const info = raw?.mangaInfo || {}
+        const titles: string[] = Array.isArray(info.titles) ? info.titles.filter(Boolean) : []
+        const primaryTitle = titles[0] || mangaId
+        const secondaryTitles = titles.slice(1)
+
+        const tagGroups = Array.isArray(info.tags)
+            ? info.tags
+                  .map((group: any) => ({
+                      id: String(group?.id ?? 'genres'),
+                      title: String(group?.label ?? group?.title ?? 'Genres'),
+                      tags: Array.isArray(group?.tags)
+                          ? group.tags
+                                .map((t: any) => ({
+                                    id: String(t?.id ?? ''),
+                                    title: String(t?.label ?? t?.title ?? '')
+                                }))
+                                .filter((t: any) => t.id && t.title)
+                          : []
+                  }))
+                  .filter((g: any) => g.tags.length > 0)
+            : undefined
+
+        const shareUrl = this.getMangaShareUrl(mangaId)
+
+        return {
+            mangaId: String(raw?.id ?? mangaId),
+            mangaInfo: {
+                primaryTitle,
+                secondaryTitles,
+                thumbnailUrl: String(info.image ?? ''),
+                synopsis: String(info.desc ?? ''),
+                contentRating: mapContentRating(this.sourceInfo?.contentRating),
+                status: info.status || undefined,
+                author: info.author || undefined,
+                artist: info.artist || undefined,
+                rating: normalizeRating(info.rating),
+                tagGroups: tagGroups && tagGroups.length > 0 ? tagGroups : undefined,
+                shareUrl: shareUrl || undefined
+            }
+        }
+    }
+
+    async getChapters(sourceManga: any): Promise<any[]> {
+        const legacy = this.ensureLegacy()
+        const mangaId = typeof sourceManga === 'string' ? sourceManga : sourceManga?.mangaId
+        const rawChapters = await legacy.getChapters(mangaId)
+        if (!Array.isArray(rawChapters)) return []
+
+        return rawChapters.map((ch: any, idx: number) => {
+            const publishDate =
+                ch?.time instanceof Date && !isNaN(ch.time.getTime()) ? ch.time : undefined
+            const chapNum = typeof ch?.chapNum === 'number' && !isNaN(ch.chapNum) ? ch.chapNum : 0
+
+            return {
+                chapterId: String(ch?.id ?? ''),
+                sourceManga,
+                langCode: normalizeLangCode(ch?.langCode),
+                chapNum,
+                title: ch?.name || undefined,
+                version: ch?.group || undefined,
+                volume: typeof ch?.volume === 'number' && !isNaN(ch.volume) ? ch.volume : undefined,
+                publishDate,
+                sortingIndex: typeof ch?.sortingIndex === 'number' ? ch.sortingIndex : rawChapters.length - idx
+            }
+        })
+    }
+
+    async getChapterDetails(chapter: any): Promise<any> {
+        const legacy = this.ensureLegacy()
+        const mangaId = chapter?.sourceManga?.mangaId ?? chapter?.mangaId ?? ''
+        const chapterId = chapter?.chapterId ?? chapter?.id ?? ''
+        const details = await legacy.getChapterDetails(mangaId, chapterId)
+
+        return {
+            id: String(details?.id ?? chapterId),
+            mangaId: String(details?.mangaId ?? mangaId),
+            pages: Array.isArray(details?.pages) ? details.pages : []
+        }
+    }
+
+    async getSearchResults(query: any, metadata?: any, _sortingOption?: any): Promise<{ items: any[]; metadata?: any }> {
+        const legacy = this.ensureLegacy()
+        const contentRating = mapContentRating(this.sourceInfo?.contentRating)
+
+        const legacyQuery = {
+            title: typeof query?.title === 'string' ? query.title : '',
+            includedTags: [],
+            excludedTags: [],
+            parameters: {}
+        }
+
+        const paged = await legacy.getSearchResults(legacyQuery, metadata)
+        const rawResults = Array.isArray(paged?.results) ? paged.results : []
+        const items = rawResults
+            .map((t: any) => mapTileToSearchItem(t, contentRating))
+            .filter(Boolean)
+
+        return {
+            items,
+            metadata: paged?.metadata
+        }
+    }
+
+    async cloudflareBypassCompleted(
+        _request: PB09Request,
+        cookies: PB09Cookie[],
+        _localStorage?: Record<string, string>
+    ): Promise<void> {
+        if (Array.isArray(cookies)) {
+            for (const c of cookies) {
+                this.cookieStore.setCookie(c)
+            }
+        }
+    }
+
+    async saveCloudflareBypassCookies(cookies: PB09Cookie[]): Promise<void> {
+        if (Array.isArray(cookies)) {
+            for (const c of cookies) {
+                this.cookieStore.setCookie(c)
+            }
+        }
+    }
+}
+
+export function createPaperback09Extension(
+    SourceCtor: new (cheerio?: any) => any,
+    sourceInfo: any
+): Paperback09Adapter {
+    return new Paperback09Adapter(SourceCtor, sourceInfo)
+}

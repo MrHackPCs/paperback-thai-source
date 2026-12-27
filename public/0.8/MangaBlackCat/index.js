@@ -15204,7 +15204,7 @@ var _Sources = (() => {
     App.createCheerioAPI = (html3) => load(html3);
   }
   var MangaBlackCatInfo = {
-    version: "1.0.0",
+    version: "1.1.0",
     name: "MangaBlackCat",
     icon: "icon.png",
     author: "Paperback Community",

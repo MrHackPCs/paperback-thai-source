@@ -1,12 +1,12 @@
 {
-  "buildTime": "2026-12-07T05:43:19.042Z",
+  "buildTime": "2026-12-27T17:30:35.530Z",
   "builtWith": {
     "toolchain": "0.8.7",
     "types": "0.8.7"
   },
   "repository": {
-    "name": "PaperBack Thai Source",
-    "description": "PaperBack Thai Source — Paperback extensions for Thai manga (Snap-Manga, Flash-Manga, MangaKimi, NekoPost, Chibi-Manga, MangaBlackCat, WhyToon .net & WhyToon .com)!"
+    "name": "PaperBack Thai Source (0.8)",
+    "description": "PaperBack Thai Source — Paperback 0.8 extensions for Thai manga (8 sources)"
   },
   "sources": [
     {
@@ -14,217 +14,118 @@
       "name": "Snap-Manga",
       "author": "Paperback Community",
       "desc": "Extension that pulls manga from snap-manga.com (Thai translation)",
-      "description": "Extension that pulls manga from snap-manga.com (Thai translation)",
-      "website": "https://www.snap-manga.com",
-      "websiteBaseURL": "https://www.snap-manga.com",
-      "version": "1.0.0",
-      "icon": "icon.png",
-      "language": "🇹🇭",
+      "website": "https://github.com/MrHackPCs",
       "contentRating": "EVERYONE",
+      "version": "1.1.0",
+      "icon": "icon.png",
       "tags": [
         {
           "text": "Thai",
           "type": "default"
         }
       ],
-      "badges": [
-        {
-          "label": "Thai",
-          "textColor": "#FFFFFF",
-          "backgroundColor": "#4A90E2"
-        }
-      ],
-      "capabilities": 117,
-      "intents": 21,
-      "developers": [
-        {
-          "name": "Paperback Community",
-          "github": "https://github.com/MrHackPCs"
-        }
-      ]
+      "websiteBaseURL": "https://www.snap-manga.com",
+      "intents": 21
     },
     {
       "id": "FlashManga",
       "name": "Flash-Manga",
       "author": "Paperback Community",
       "desc": "Extension that pulls manga from flash-manga.net (Thai translation)",
-      "description": "Extension that pulls manga from flash-manga.net (Thai translation)",
-      "website": "https://www.flash-manga.net",
-      "websiteBaseURL": "https://www.flash-manga.net",
-      "version": "1.0.5",
-      "icon": "icon.png",
-      "language": "🇹🇭",
+      "website": "https://github.com/MrHackPCs",
       "contentRating": "EVERYONE",
+      "version": "1.1.0",
+      "icon": "icon.png",
       "tags": [
         {
           "text": "Thai",
           "type": "default"
         }
       ],
-      "badges": [
-        {
-          "label": "Thai",
-          "textColor": "#FFFFFF",
-          "backgroundColor": "#4A90E2"
-        }
-      ],
-      "capabilities": 117,
-      "intents": 21,
-      "developers": [
-        {
-          "name": "Paperback Community",
-          "github": "https://github.com/MrHackPCs"
-        }
-      ]
+      "websiteBaseURL": "https://www.flash-manga.net",
+      "intents": 21
     },
     {
       "id": "MangaKimi",
       "name": "MangaKimi",
       "author": "Paperback Community",
       "desc": "Extension that pulls manga from mangakimi.com (Thai translation)",
-      "description": "Extension that pulls manga from mangakimi.com (Thai translation)",
-      "website": "https://www.mangakimi.com",
-      "websiteBaseURL": "https://www.mangakimi.com",
-      "version": "1.0.0",
-      "icon": "icon.png",
-      "language": "🇹🇭",
+      "website": "https://github.com/MrHackPCs",
       "contentRating": "EVERYONE",
+      "version": "1.1.0",
+      "icon": "icon.png",
       "tags": [
         {
           "text": "Thai",
           "type": "default"
         }
       ],
-      "badges": [
-        {
-          "label": "Thai",
-          "textColor": "#FFFFFF",
-          "backgroundColor": "#4A90E2"
-        }
-      ],
-      "capabilities": 117,
-      "intents": 21,
-      "developers": [
-        {
-          "name": "Paperback Community",
-          "github": "https://github.com/MrHackPCs"
-        }
-      ]
+      "websiteBaseURL": "https://www.mangakimi.com",
+      "intents": 21
     },
     {
       "id": "NekoPost",
       "name": "NekoPost",
       "author": "Paperback Community",
       "desc": "Extension that pulls manga from nekopost.net/manga (Thai translation & community)",
-      "description": "Extension that pulls manga from nekopost.net/manga (Thai translation & community)",
-      "website": "https://www.nekopost.net/manga",
-      "websiteBaseURL": "https://www.nekopost.net/manga",
-      "version": "1.0.2",
-      "icon": "icon.png",
-      "language": "🇹🇭",
+      "website": "https://github.com/MrHackPCs",
       "contentRating": "EVERYONE",
+      "version": "1.1.0",
+      "icon": "icon.png",
       "tags": [
         {
           "text": "Thai",
           "type": "default"
         }
       ],
-      "badges": [
-        {
-          "label": "Thai",
-          "textColor": "#FFFFFF",
-          "backgroundColor": "#4A90E2"
-        }
-      ],
-      "capabilities": 117,
-      "intents": 21,
-      "developers": [
-        {
-          "name": "Paperback Community",
-          "github": "https://github.com/MrHackPCs"
-        }
-      ]
+      "websiteBaseURL": "https://www.nekopost.net/manga",
+      "intents": 21
     },
     {
       "id": "ChibiManga",
       "name": "Chibi-Manga",
       "author": "Paperback Community",
       "desc": "Extension that pulls manga from chibi-manga.com (Thai translation)",
-      "description": "Extension that pulls manga from chibi-manga.com (Thai translation)",
-      "website": "https://chibi-manga.com",
-      "websiteBaseURL": "https://chibi-manga.com",
-      "version": "1.0.0",
-      "icon": "icon.png",
-      "language": "🇹🇭",
+      "website": "https://github.com/MrHackPCs",
       "contentRating": "EVERYONE",
+      "version": "1.1.0",
+      "icon": "icon.png",
       "tags": [
         {
           "text": "Thai",
           "type": "default"
         }
       ],
-      "badges": [
-        {
-          "label": "Thai",
-          "textColor": "#FFFFFF",
-          "backgroundColor": "#4A90E2"
-        }
-      ],
-      "capabilities": 117,
-      "intents": 21,
-      "developers": [
-        {
-          "name": "Paperback Community",
-          "github": "https://github.com/MrHackPCs"
-        }
-      ]
+      "websiteBaseURL": "https://chibi-manga.com",
+      "intents": 21
     },
     {
       "id": "MangaBlackCat",
       "name": "MangaBlackCat",
       "author": "Paperback Community",
       "desc": "Extension that pulls manga from mangablackcat.com (Thai translation)",
-      "description": "Extension that pulls manga from mangablackcat.com (Thai translation)",
-      "website": "https://mangablackcat.com",
-      "websiteBaseURL": "https://mangablackcat.com",
-      "version": "1.0.0",
-      "icon": "icon.png",
-      "language": "🇹🇭",
+      "website": "https://github.com/MrHackPCs",
       "contentRating": "EVERYONE",
+      "version": "1.1.0",
+      "icon": "icon.png",
       "tags": [
         {
           "text": "Thai",
           "type": "default"
         }
       ],
-      "badges": [
-        {
-          "label": "Thai",
-          "textColor": "#FFFFFF",
-          "backgroundColor": "#4A90E2"
-        }
-      ],
-      "capabilities": 117,
-      "intents": 21,
-      "developers": [
-        {
-          "name": "Paperback Community",
-          "github": "https://github.com/MrHackPCs"
-        }
-      ]
+      "websiteBaseURL": "https://mangablackcat.com",
+      "intents": 21
     },
     {
       "id": "WhyToon",
       "name": "WhyToon (.net)",
       "author": "Paperback Community",
       "desc": "Extension that pulls manga from whytoon.net (Thai translation & BL manhwa)",
-      "description": "Extension that pulls manga from whytoon.net (Thai translation & BL manhwa)",
-      "website": "https://whytoon.net",
-      "websiteBaseURL": "https://whytoon.net",
-      "version": "1.0.1",
-      "icon": "icon.png",
-      "language": "🇹🇭",
+      "website": "https://github.com/MrHackPCs",
       "contentRating": "EVERYONE",
+      "version": "1.1.0",
+      "icon": "icon.png",
       "tags": [
         {
           "text": "Thai",
@@ -235,39 +136,18 @@
           "type": "default"
         }
       ],
-      "badges": [
-        {
-          "label": "Thai",
-          "textColor": "#FFFFFF",
-          "backgroundColor": "#4A90E2"
-        },
-        {
-          "label": "BL",
-          "textColor": "#FFFFFF",
-          "backgroundColor": "#E91E63"
-        }
-      ],
-      "capabilities": 117,
-      "intents": 21,
-      "developers": [
-        {
-          "name": "Paperback Community",
-          "github": "https://github.com/MrHackPCs"
-        }
-      ]
+      "websiteBaseURL": "https://whytoon.net",
+      "intents": 21
     },
     {
       "id": "WhyToonCom",
       "name": "WhyToon (.com)",
       "author": "Paperback Community",
       "desc": "Extension that pulls manga from whytoon.com (Thai translation & BL manhwa)",
-      "description": "Extension that pulls manga from whytoon.com (Thai translation & BL manhwa)",
-      "website": "https://whytoon.com",
-      "websiteBaseURL": "https://whytoon.com",
-      "version": "1.0.0",
-      "icon": "icon.png",
-      "language": "🇹🇭",
+      "website": "https://github.com/MrHackPCs",
       "contentRating": "EVERYONE",
+      "version": "1.1.0",
+      "icon": "icon.png",
       "tags": [
         {
           "text": "Thai",
@@ -278,26 +158,8 @@
           "type": "default"
         }
       ],
-      "badges": [
-        {
-          "label": "Thai",
-          "textColor": "#FFFFFF",
-          "backgroundColor": "#4A90E2"
-        },
-        {
-          "label": "BL",
-          "textColor": "#FFFFFF",
-          "backgroundColor": "#E91E63"
-        }
-      ],
-      "capabilities": 117,
-      "intents": 21,
-      "developers": [
-        {
-          "name": "Paperback Community",
-          "github": "https://github.com/MrHackPCs"
-        }
-      ]
+      "websiteBaseURL": "https://whytoon.com",
+      "intents": 21
     }
   ]
 }

@@ -15182,7 +15182,7 @@ var _Sources = (() => {
     App.createCheerioAPI = (html3) => load(html3);
   }
   var FlashMangaInfo = {
-    version: "1.0.5",
+    version: "1.1.0",
     name: "Flash-Manga",
     icon: "icon.png",
     author: "Paperback Community",

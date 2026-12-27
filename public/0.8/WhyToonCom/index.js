@@ -15291,7 +15291,7 @@ var _Sources = (() => {
     App.createCheerioAPI = (html3) => load(html3);
   }
   var WhyToonComInfo = {
-    version: "1.0.0",
+    version: "1.1.0",
     name: "WhyToon (.com)",
     icon: "icon.png",
     author: "Paperback Community",
