@@ -15177,7 +15177,7 @@ var _Sources = (() => {
     App.createCheerioAPI = (html3) => load(html3);
   }
   var SnapMangaInfo = {
-    version: "1.1.1",
+    version: "1.1.2",
     name: "Snap-Manga",
     icon: "icon.png",
     author: "Paperback Community",

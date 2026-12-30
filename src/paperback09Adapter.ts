@@ -168,6 +168,24 @@ class PB09CookieStore {
         return data
     }
 
+    hasCfCookieForUrl(url: string): boolean {
+        return this.cookiesForUrl(url).some((c) => this.isCfCookieName(c.name))
+    }
+
+    clearCfCookiesForHost(hostname: string): void {
+        const target = this.cleanDomain(hostname)
+        let dirty = false
+        for (const [key, c] of Object.entries(this.store)) {
+            if (!this.isCfCookieName(c.name)) continue
+            const cDomain = this.cleanDomain(c.domain)
+            if (cDomain === target || target.endsWith(`.${cDomain}`)) {
+                delete this.store[key]
+                dirty = true
+            }
+        }
+        if (dirty) this.save()
+    }
+
     private cookiesForUrl(url: string): PB09Cookie[] {
         const parsed = parseUrlParts(url)
         if (!parsed) return []
@@ -318,25 +336,28 @@ class PB09CloudflareInterceptor {
 
     async interceptResponse(request: PB09Request, response: PB09Response, data: ArrayBuffer): Promise<ArrayBuffer> {
         const headers = response.headers || {}
-        let server = ''
         let cfMitigated = ''
+        let contentType = ''
         for (const [k, v] of Object.entries(headers)) {
             const lk = k.toLowerCase()
-            if (lk === 'server') server = String(v).toLowerCase()
             if (lk === 'cf-mitigated') cfMitigated = String(v).toLowerCase()
+            if (lk === 'content-type') contentType = String(v).toLowerCase()
         }
 
         let isChallenge = cfMitigated === 'challenge'
-        if (!isChallenge && (response.status === 403 || response.status === 503 || response.status === 429)) {
+        if (
+            !isChallenge &&
+            (response.status === 403 || response.status === 503 || response.status === 429) &&
+            !contentType.startsWith('image/')
+        ) {
             const snippet = Application.arrayBufferToUTF8String(data).slice(0, 4096)
-            const hasCfBody =
+            isChallenge =
                 snippet.includes('Just a moment') ||
                 snippet.includes('cf-browser-verification') ||
                 snippet.includes('challenge-platform') ||
                 snippet.includes('_cf_chl_opt') ||
                 snippet.includes('Attention Required! | Cloudflare') ||
                 snippet.includes('Enable JavaScript and cookies to continue')
-            isChallenge = server.includes('cloudflare') || hasCfBody
         }
 
         if (isChallenge) {
@@ -511,6 +532,7 @@ export class Paperback09Adapter {
     private cookieStore = new PB09CookieStore()
     private cloudflareInterceptor: PB09CloudflareInterceptor | null = null
     private pendingCloudflareError: CloudflareError | null = null
+    private verifiedImageHosts = new Set<string>()
     private sectionItemsCache = new Map<string, any[]>()
     private sectionContainsMore = new Map<string, boolean>()
 
@@ -561,6 +583,11 @@ export class Paperback09Adapter {
             () => this.getDefaultReferer(),
             (err) => {
                 this.pendingCloudflareError = err
+                const parts = parseUrlParts(err.resolutionRequest?.url || '')
+                if (parts?.hostname) {
+                    this.verifiedImageHosts.delete(parts.hostname)
+                    this.cookieStore.clearCfCookiesForHost(parts.hostname)
+                }
             }
         )
         this.cloudflareInterceptor.register()
@@ -799,12 +826,55 @@ export class Paperback09Adapter {
             if (swallowedCf) throw swallowedCf
         } else {
             this.pendingCloudflareError = null
+            await this.ensureImageHostReady(pages)
         }
 
         return {
             id: String(details?.id ?? chapterId),
             mangaId: String(details?.mangaId ?? mangaId),
             pages
+        }
+    }
+
+    private async ensureImageHostReady(pages: string[]): Promise<void> {
+        const firstImage = pages.find((u) => typeof u === 'string' && /^https?:\/\//i.test(u))
+        if (!firstImage) return
+
+        const imgParts = parseUrlParts(firstImage)
+        if (!imgParts) return
+
+        const siteParts = parseUrlParts(String(this.sourceInfo?.websiteBaseURL || ''))
+        const imgRoot = imgParts.hostname.replace(/^www\./i, '')
+        const siteRoot = siteParts ? siteParts.hostname.replace(/^www\./i, '') : ''
+
+        // Only probe external image CDN hosts (e.g. imgez.org) that differ from the main source domain.
+        // If an external image host is gated by Cloudflare, throwing CloudflareError here lets Paperback 0.9
+        // display its native verification banner instead of failing inside Alamofire's image loader.
+        if (siteRoot && (imgRoot === siteRoot || imgRoot.endsWith(`.${siteRoot}`))) {
+            return
+        }
+
+        if (this.verifiedImageHosts.has(imgParts.hostname) || this.cookieStore.hasCfCookieForUrl(firstImage)) {
+            return
+        }
+
+        this.pendingCloudflareError = null
+        try {
+            const [res] = await Application.scheduleRequest({
+                url: firstImage,
+                method: 'GET',
+                headers: {
+                    range: 'bytes=0-0'
+                }
+            })
+            if (res.status >= 200 && res.status < 400) {
+                this.verifiedImageHosts.add(imgParts.hostname)
+            }
+        } catch (err) {
+            const pendingCf = this.consumePendingCloudflareError()
+            if (isCloudflareError(err)) throw err
+            if (pendingCf) throw pendingCf
+            // Ignore non-Cloudflare probe errors so normal image loading can still proceed
         }
     }
 

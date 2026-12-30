@@ -7476,7 +7476,7 @@ var _Sources = (() => {
 
   // src/NekoPost/NekoPost.ts
   var NekoPostInfo = {
-    version: "1.1.1",
+    version: "1.1.2",
     name: "NekoPost",
     icon: "icon.png",
     author: "Paperback Community",

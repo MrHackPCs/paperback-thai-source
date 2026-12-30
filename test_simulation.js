@@ -108,6 +108,9 @@ async function testSource09(sourceId) {
     const interceptors = new Map()
     let nextSelectorId = 1
     let forceCloudflare = false
+    let forceNonCf403 = false
+    let forceImageCdnChallenge = false
+    let mockChapterImageUrl = null
 
     const MOCK_UA =
         'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
@@ -144,11 +147,27 @@ async function testSource09(sourceId) {
 
             let response
             let bodyBuf
-            if (forceCloudflare) {
+            if (forceImageCdnChallenge && currentReq.url.includes('imgez.org')) {
                 response = {
                     url: currentReq.url,
                     status: 403,
-                    headers: { Server: 'cloudflare' },
+                    headers: { Server: 'cloudflare', 'cf-mitigated': 'challenge', 'content-type': 'text/html' },
+                    cookies: []
+                }
+                bodyBuf = Uint8Array.from(Buffer.from('<html><title>Just a moment...</title></html>')).buffer
+            } else if (forceNonCf403) {
+                response = {
+                    url: currentReq.url,
+                    status: 403,
+                    headers: { Server: 'cloudflare', 'content-type': 'text/plain' },
+                    cookies: []
+                }
+                bodyBuf = Uint8Array.from(Buffer.from('403 Forbidden - Hotlink denied')).buffer
+            } else if (forceCloudflare) {
+                response = {
+                    url: currentReq.url,
+                    status: 403,
+                    headers: { Server: 'cloudflare', 'cf-mitigated': 'challenge', 'content-type': 'text/html' },
                     cookies: []
                 }
                 bodyBuf = Uint8Array.from(Buffer.from('<html><title>Just a moment...</title></html>')).buffer
@@ -164,7 +183,9 @@ async function testSource09(sourceId) {
                           },
                           result: { data: { json: { data: [], pagination: { page: 1, totalPages: 1 } } } }
                       })
-                    : '<html><body><h1>Test Manga</h1></body></html>'
+                    : mockChapterImageUrl
+                      ? `<html><body><div id="readerarea"><img src="${mockChapterImageUrl}" /></div></body></html>`
+                      : '<html><body><h1>Test Manga</h1></body></html>'
                 response = {
                     url: currentReq.url,
                     status: 200,
@@ -302,6 +323,58 @@ async function testSource09(sourceId) {
         'test_token',
         `[0.9] ${sourceId} did not attach saved cf_clearance cookie to subsequent requests`
     )
+
+    // Verify non-challenge 403 with Server: cloudflare does NOT falsely throw CloudflareError
+    forceCloudflare = false
+    forceNonCf403 = true
+    let falsePositiveCf = false
+    try {
+        await ext.getMangaDetails('1')
+    } catch (err) {
+        if (err && err.type === 'cloudflareError') {
+            falsePositiveCf = true
+        }
+    }
+    forceNonCf403 = false
+    assert.strictEqual(
+        falsePositiveCf,
+        false,
+        `[0.9] ${sourceId} falsely threw CloudflareError on plain non-challenge 403`
+    )
+
+    // Verify external image CDN Cloudflare challenge triggers CloudflareError from getChapterDetails (ChibiManga)
+    if (sourceId === 'ChibiManga') {
+        mockChapterImageUrl = 'https://imgez.org/2026/07/test_000.jpg'
+        forceImageCdnChallenge = true
+        let imgCfErr = null
+        try {
+            await ext.getChapterDetails({ chapterId: '10', sourceManga: manga, langCode: 'th', chapNum: 1 })
+        } catch (err) {
+            imgCfErr = err
+        }
+        assert.ok(
+            imgCfErr &&
+                imgCfErr.type === 'cloudflareError' &&
+                imgCfErr.resolutionRequest?.url === mockChapterImageUrl,
+            `[0.9] ${sourceId} failed to propagate CloudflareError for gated external image host`
+        )
+
+        // After user completes verification for imgez.org, getChapterDetails succeeds without re-probing
+        await ext.cloudflareBypassCompleted(
+            { url: mockChapterImageUrl, method: 'GET' },
+            [{ name: 'cf_clearance', value: 'img_token', domain: '.imgez.org', path: '/' }],
+            {}
+        )
+        const resolvedChapter = await ext.getChapterDetails({
+            chapterId: '10',
+            sourceManga: manga,
+            langCode: 'th',
+            chapNum: 1
+        })
+        assert.deepStrictEqual(Array.from(resolvedChapter.pages), [mockChapterImageUrl])
+        forceImageCdnChallenge = false
+        mockChapterImageUrl = null
+    }
 
     // Verify CloudflareError throwing on getMangaDetails
     forceCloudflare = true
