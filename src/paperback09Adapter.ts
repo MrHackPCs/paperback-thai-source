@@ -33,6 +33,7 @@ interface PB09Response {
 interface PB09Application {
     registerInterceptor(id: string, reqSelector: any, resSelector: any): void
     unregisterInterceptor(id: string): void
+    getDefaultUserAgent?: () => Promise<string>
     scheduleRequest(request: PB09Request): Promise<[PB09Response, ArrayBuffer]>
     arrayBufferToUTF8String(buffer: ArrayBuffer): string
     getState(key: string): any
@@ -44,6 +45,27 @@ interface PB09Application {
 declare const Application: PB09Application
 
 const COOKIE_STATE_KEY = 'cookie_store_cookies'
+
+async function getDefaultUserAgentSafe(): Promise<string | undefined> {
+    try {
+        if (typeof Application?.getDefaultUserAgent === 'function') {
+            const ua = await Application.getDefaultUserAgent()
+            if (ua) return ua
+        }
+    } catch {
+        // Ignore if unavailable in older runtimes or test sandboxes
+    }
+    return undefined
+}
+
+function isCloudflareError(err: unknown): err is CloudflareError {
+    return Boolean(
+        err &&
+            typeof err === 'object' &&
+            (err as any).type === 'cloudflareError' &&
+            (err as any).resolutionRequest
+    )
+}
 
 export class CloudflareError extends Error {
     readonly type = 'cloudflareError'
@@ -199,7 +221,12 @@ class PB09CookieStore {
     }
 
     private cleanDomain(domain: string): string {
-        return String(domain || '').replace(/^(www)?\.?/i, '').toLowerCase()
+        return String(domain || '').replace(/^\.?(www\.)?/i, '').toLowerCase()
+    }
+
+    private isCfCookieName(name: string): boolean {
+        const lower = String(name || '').toLowerCase()
+        return lower.startsWith('cf') || lower.startsWith('_cf') || lower.startsWith('__cf')
     }
 
     private cleanPath(p?: string): string {
@@ -229,7 +256,9 @@ class PB09CookieStore {
 
     private save(): void {
         try {
-            const persistable = Object.values(this.store).filter((c) => c.expires && !this.isExpired(c))
+            const persistable = Object.values(this.store).filter(
+                (c) => (c.expires || this.isCfCookieName(c.name)) && !this.isExpired(c)
+            )
             Application.setState(persistable, COOKIE_STATE_KEY)
         } catch {
             // Ignore state save failures
@@ -239,9 +268,17 @@ class PB09CookieStore {
 
 class PB09CloudflareInterceptor {
     private getBypassRequest: () => Promise<PB09Request>
+    private getDefaultReferer: () => string
+    private onCloudflareError?: (err: CloudflareError) => void
 
-    constructor(getBypassRequest: () => Promise<PB09Request>) {
+    constructor(
+        getBypassRequest: () => Promise<PB09Request>,
+        getDefaultReferer: () => string,
+        onCloudflareError?: (err: CloudflareError) => void
+    ) {
         this.getBypassRequest = getBypassRequest
+        this.getDefaultReferer = getDefaultReferer
+        this.onCloudflareError = onCloudflareError
     }
 
     register(): void {
@@ -253,34 +290,84 @@ class PB09CloudflareInterceptor {
     }
 
     async interceptRequest(request: PB09Request): Promise<PB09Request> {
+        const ua = await getDefaultUserAgentSafe()
+        const headers: Record<string, string> = { ...(request.headers ?? {}) }
+
+        if (ua) {
+            for (const k of Object.keys(headers)) {
+                if (k.toLowerCase() === 'user-agent') {
+                    delete headers[k]
+                }
+            }
+            headers['user-agent'] = ua
+        }
+
+        const hasReferer = Object.keys(headers).some((k) => k.toLowerCase() === 'referer')
+        if (!hasReferer) {
+            const referer = this.getDefaultReferer()
+            if (referer) {
+                headers['referer'] = referer
+            }
+        }
+
+        if (Object.keys(headers).length > 0) {
+            request.headers = headers
+        }
         return request
     }
 
-    async interceptResponse(_request: PB09Request, response: PB09Response, data: ArrayBuffer): Promise<ArrayBuffer> {
-        if (response.status === 403 || response.status === 503 || response.status === 429) {
-            const headers = response.headers || {}
-            let server = ''
-            let cfMitigated = ''
-            for (const [k, v] of Object.entries(headers)) {
-                const lk = k.toLowerCase()
-                if (lk === 'server') server = String(v).toLowerCase()
-                if (lk === 'cf-mitigated') cfMitigated = String(v).toLowerCase()
+    async interceptResponse(request: PB09Request, response: PB09Response, data: ArrayBuffer): Promise<ArrayBuffer> {
+        const headers = response.headers || {}
+        let server = ''
+        let cfMitigated = ''
+        for (const [k, v] of Object.entries(headers)) {
+            const lk = k.toLowerCase()
+            if (lk === 'server') server = String(v).toLowerCase()
+            if (lk === 'cf-mitigated') cfMitigated = String(v).toLowerCase()
+        }
+
+        let isChallenge = cfMitigated === 'challenge'
+        if (!isChallenge && (response.status === 403 || response.status === 503 || response.status === 429)) {
+            const snippet = Application.arrayBufferToUTF8String(data).slice(0, 4096)
+            const hasCfBody =
+                snippet.includes('Just a moment') ||
+                snippet.includes('cf-browser-verification') ||
+                snippet.includes('challenge-platform') ||
+                snippet.includes('_cf_chl_opt') ||
+                snippet.includes('Attention Required! | Cloudflare') ||
+                snippet.includes('Enable JavaScript and cookies to continue')
+            isChallenge = server.includes('cloudflare') || hasCfBody
+        }
+
+        if (isChallenge) {
+            const bypassReq = await this.getBypassRequest()
+            const ua = await getDefaultUserAgentSafe()
+            const method = String(request?.method || 'GET').toUpperCase()
+            const useRequestUrl =
+                method === 'GET' &&
+                Boolean(request?.url) &&
+                !String(request.url).includes('/api/') &&
+                !String(request.url).includes('/ajax/')
+
+            const resolutionHeaders: Record<string, string> = { ...(bypassReq.headers ?? {}) }
+            if (ua) {
+                for (const k of Object.keys(resolutionHeaders)) {
+                    if (k.toLowerCase() === 'user-agent') {
+                        delete resolutionHeaders[k]
+                    }
+                }
+                resolutionHeaders['user-agent'] = ua
             }
 
-            const isCfHeader = server.includes('cloudflare') || cfMitigated === 'challenge'
-            let isCfBody = false
-            if (!isCfHeader && (response.status === 403 || response.status === 503)) {
-                const snippet = Application.arrayBufferToUTF8String(data).slice(0, 2048)
-                isCfBody =
-                    snippet.includes('Just a moment') ||
-                    snippet.includes('cf-browser-verification') ||
-                    snippet.includes('challenge-platform')
+            const resolutionRequest: PB09Request = {
+                url: useRequestUrl ? request.url : bypassReq.url,
+                method: 'GET',
+                ...(Object.keys(resolutionHeaders).length > 0 ? { headers: resolutionHeaders } : {})
             }
 
-            if (isCfHeader || isCfBody) {
-                const bypassReq = await this.getBypassRequest()
-                throw new CloudflareError(bypassReq)
-            }
+            const cfError = new CloudflareError(resolutionRequest)
+            this.onCloudflareError?.(cfError)
+            throw cfError
         }
         return data
     }
@@ -423,6 +510,7 @@ export class Paperback09Adapter {
     private legacySource: any = null
     private cookieStore = new PB09CookieStore()
     private cloudflareInterceptor: PB09CloudflareInterceptor | null = null
+    private pendingCloudflareError: CloudflareError | null = null
     private sectionItemsCache = new Map<string, any[]>()
     private sectionContainsMore = new Map<string, boolean>()
 
@@ -439,24 +527,42 @@ export class Paperback09Adapter {
         return this.legacySource
     }
 
+    private consumePendingCloudflareError(): CloudflareError | null {
+        const err = this.pendingCloudflareError
+        this.pendingCloudflareError = null
+        return err
+    }
+
+    private getDefaultReferer(): string {
+        const base = String(this.sourceInfo?.websiteBaseURL || '').trim()
+        if (!base) return ''
+        return base.endsWith('/') ? base : `${base}/`
+    }
+
     async initialise(): Promise<void> {
         const legacy = this.ensureLegacy()
         this.cookieStore.register()
 
-        this.cloudflareInterceptor = new PB09CloudflareInterceptor(async () => {
-            if (typeof legacy.getCloudflareBypassRequestAsync === 'function') {
-                const req = await legacy.getCloudflareBypassRequestAsync()
-                return convert08RequestTo09(req, true)
+        this.cloudflareInterceptor = new PB09CloudflareInterceptor(
+            async () => {
+                if (typeof legacy.getCloudflareBypassRequestAsync === 'function') {
+                    const req = await legacy.getCloudflareBypassRequestAsync()
+                    return convert08RequestTo09(req, true)
+                }
+                if (typeof legacy.getCloudflareBypassRequest === 'function') {
+                    const req = legacy.getCloudflareBypassRequest()
+                    return convert08RequestTo09(req, true)
+                }
+                return {
+                    url: this.sourceInfo?.websiteBaseURL || '',
+                    method: 'GET'
+                }
+            },
+            () => this.getDefaultReferer(),
+            (err) => {
+                this.pendingCloudflareError = err
             }
-            if (typeof legacy.getCloudflareBypassRequest === 'function') {
-                const req = legacy.getCloudflareBypassRequest()
-                return convert08RequestTo09(req, true)
-            }
-            return {
-                url: this.sourceInfo?.websiteBaseURL || '',
-                method: 'GET'
-            }
-        })
+        )
         this.cloudflareInterceptor.register()
     }
 
@@ -472,6 +578,7 @@ export class Paperback09Adapter {
         const legacy = this.ensureLegacy()
         const order: string[] = []
         const byId = new Map<string, any>()
+        this.pendingCloudflareError = null
 
         await legacy.getHomePageSections?.((section: any) => {
             if (!section?.id) return
@@ -484,6 +591,12 @@ export class Paperback09Adapter {
                 this.sectionItemsCache.set(section.id, section.items)
             }
         })
+
+        // If any items loaded, clear stale CF error; otherwise retain it so getDiscoverSectionItems
+        // immediately propagates CloudflareError to trigger Paperback 0.9's verification banner.
+        if (this.sectionItemsCache.size > 0) {
+            this.pendingCloudflareError = null
+        }
 
         return order.map((id) => {
             const sec = byId.get(id)
@@ -503,10 +616,6 @@ export class Paperback09Adapter {
 
         if (!metadata) {
             let cached = this.sectionItemsCache.get(section.id)
-            if ((!cached || cached.length === 0) && containsMore === false) {
-                await this.getDiscoverSections()
-                cached = this.sectionItemsCache.get(section.id)
-            }
             if (cached && cached.length > 0) {
                 const items = cached
                     .map((t) => mapTileToDiscoverItem(t, sectionType, contentRating))
@@ -518,27 +627,76 @@ export class Paperback09Adapter {
                     metadata: containsMore === false ? undefined : { page: 2 }
                 }
             }
+
+            // Propagate CloudflareError swallowed by legacy getHomePageSections try/catch blocks
+            const pendingCf = this.consumePendingCloudflareError()
+            if (pendingCf) {
+                throw pendingCf
+            }
+
+            if (containsMore === false) {
+                await this.getDiscoverSections()
+                cached = this.sectionItemsCache.get(section.id)
+                if (cached && cached.length > 0) {
+                    const items = cached
+                        .map((t) => mapTileToDiscoverItem(t, sectionType, contentRating))
+                        .filter(Boolean)
+                    this.sectionItemsCache.delete(section.id)
+                    return { items, metadata: undefined }
+                }
+                const retryCf = this.consumePendingCloudflareError()
+                if (retryCf) {
+                    throw retryCf
+                }
+            }
         }
 
         if (containsMore === false) {
             return { items: [], metadata: undefined }
         }
 
-        const paged = await legacy.getViewMoreItems?.(section.id, metadata)
-        const rawResults = Array.isArray(paged?.results) ? paged.results : []
-        const items = rawResults
-            .map((t: any) => mapTileToDiscoverItem(t, sectionType, contentRating))
-            .filter(Boolean)
+        this.pendingCloudflareError = null
+        try {
+            const paged = await legacy.getViewMoreItems?.(section.id, metadata)
+            const rawResults = Array.isArray(paged?.results) ? paged.results : []
+            if (rawResults.length === 0) {
+                const swallowedCf = this.consumePendingCloudflareError()
+                if (swallowedCf) throw swallowedCf
+            } else {
+                this.pendingCloudflareError = null
+            }
+            const items = rawResults
+                .map((t: any) => mapTileToDiscoverItem(t, sectionType, contentRating))
+                .filter(Boolean)
 
-        return {
-            items,
-            metadata: paged?.metadata
+            return {
+                items,
+                metadata: paged?.metadata
+            }
+        } catch (err) {
+            const pendingCf = this.consumePendingCloudflareError()
+            if (isCloudflareError(err)) throw err
+            if (pendingCf) throw pendingCf
+            throw err
         }
     }
 
     async getMangaDetails(mangaId: string): Promise<any> {
         const legacy = this.ensureLegacy()
-        const raw = await legacy.getMangaDetails(mangaId)
+        this.pendingCloudflareError = null
+        let raw: any
+        try {
+            raw = await legacy.getMangaDetails(mangaId)
+        } catch (err) {
+            const pendingCf = this.consumePendingCloudflareError()
+            if (isCloudflareError(err)) throw err
+            if (pendingCf) throw pendingCf
+            throw err
+        }
+        const swallowedCf = this.consumePendingCloudflareError()
+        if (swallowedCf && !raw?.mangaInfo?.titles?.length) {
+            throw swallowedCf
+        }
         const info = raw?.mangaInfo || {}
         const titles: string[] = Array.isArray(info.titles) ? info.titles.filter(Boolean) : []
         const primaryTitle = titles[0] || mangaId
@@ -584,8 +742,23 @@ export class Paperback09Adapter {
     async getChapters(sourceManga: any): Promise<any[]> {
         const legacy = this.ensureLegacy()
         const mangaId = typeof sourceManga === 'string' ? sourceManga : sourceManga?.mangaId
-        const rawChapters = await legacy.getChapters(mangaId)
-        if (!Array.isArray(rawChapters)) return []
+        this.pendingCloudflareError = null
+        let rawChapters: any
+        try {
+            rawChapters = await legacy.getChapters(mangaId)
+        } catch (err) {
+            const pendingCf = this.consumePendingCloudflareError()
+            if (isCloudflareError(err)) throw err
+            if (pendingCf) throw pendingCf
+            throw err
+        }
+        if (!Array.isArray(rawChapters) || rawChapters.length === 0) {
+            const swallowedCf = this.consumePendingCloudflareError()
+            if (swallowedCf) throw swallowedCf
+            if (!Array.isArray(rawChapters)) return []
+        } else {
+            this.pendingCloudflareError = null
+        }
 
         return rawChapters.map((ch: any, idx: number) => {
             const publishDate =
@@ -610,12 +783,28 @@ export class Paperback09Adapter {
         const legacy = this.ensureLegacy()
         const mangaId = chapter?.sourceManga?.mangaId ?? chapter?.mangaId ?? ''
         const chapterId = chapter?.chapterId ?? chapter?.id ?? ''
-        const details = await legacy.getChapterDetails(mangaId, chapterId)
+        this.pendingCloudflareError = null
+        let details: any
+        try {
+            details = await legacy.getChapterDetails(mangaId, chapterId)
+        } catch (err) {
+            const pendingCf = this.consumePendingCloudflareError()
+            if (isCloudflareError(err)) throw err
+            if (pendingCf) throw pendingCf
+            throw err
+        }
+        const pages = Array.isArray(details?.pages) ? details.pages : []
+        if (pages.length === 0) {
+            const swallowedCf = this.consumePendingCloudflareError()
+            if (swallowedCf) throw swallowedCf
+        } else {
+            this.pendingCloudflareError = null
+        }
 
         return {
             id: String(details?.id ?? chapterId),
             mangaId: String(details?.mangaId ?? mangaId),
-            pages: Array.isArray(details?.pages) ? details.pages : []
+            pages
         }
     }
 
@@ -630,8 +819,23 @@ export class Paperback09Adapter {
             parameters: {}
         }
 
-        const paged = await legacy.getSearchResults(legacyQuery, metadata)
+        this.pendingCloudflareError = null
+        let paged: any
+        try {
+            paged = await legacy.getSearchResults(legacyQuery, metadata)
+        } catch (err) {
+            const pendingCf = this.consumePendingCloudflareError()
+            if (isCloudflareError(err)) throw err
+            if (pendingCf) throw pendingCf
+            throw err
+        }
         const rawResults = Array.isArray(paged?.results) ? paged.results : []
+        if (rawResults.length === 0) {
+            const swallowedCf = this.consumePendingCloudflareError()
+            if (swallowedCf) throw swallowedCf
+        } else {
+            this.pendingCloudflareError = null
+        }
         const items = rawResults
             .map((t: any) => mapTileToSearchItem(t, contentRating))
             .filter(Boolean)
@@ -647,6 +851,7 @@ export class Paperback09Adapter {
         cookies: PB09Cookie[],
         _localStorage?: Record<string, string>
     ): Promise<void> {
+        this.pendingCloudflareError = null
         if (Array.isArray(cookies)) {
             for (const c of cookies) {
                 this.cookieStore.setCookie(c)
@@ -655,6 +860,7 @@ export class Paperback09Adapter {
     }
 
     async saveCloudflareBypassCookies(cookies: PB09Cookie[]): Promise<void> {
+        this.pendingCloudflareError = null
         if (Array.isArray(cookies)) {
             for (const c of cookies) {
                 this.cookieStore.setCookie(c)

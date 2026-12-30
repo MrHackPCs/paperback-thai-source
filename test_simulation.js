@@ -109,12 +109,17 @@ async function testSource09(sourceId) {
     let nextSelectorId = 1
     let forceCloudflare = false
 
+    const MOCK_UA =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
+    let lastRequest = null
+
     const Application = {
         isResourceLimited: false,
         filterAdultTitles: false,
         filterMatureTitles: false,
         getState: (k) => state.get(k),
         setState: (v, k) => state.set(k, v),
+        getDefaultUserAgent: async () => MOCK_UA,
         sleep: async () => {},
         Selector(obj, sym) {
             const id = `sel_${nextSelectorId++}`
@@ -135,6 +140,7 @@ async function testSource09(sourceId) {
             for (const { reqSel } of interceptors.values()) {
                 currentReq = await selectors.get(reqSel)(currentReq)
             }
+            lastRequest = currentReq
 
             let response
             let bodyBuf
@@ -254,13 +260,50 @@ async function testSource09(sourceId) {
     const shareUrl = ext.getMangaShareUrl('1')
     assert.ok(typeof shareUrl === 'string' && shareUrl.startsWith('http'), `[0.9] ${sourceId} invalid shareUrl`)
 
-    // Verify Cloudflare bypass cookie storage & CloudflareError throwing
+    // Verify default User-Agent is applied to outgoing requests
+    assert.strictEqual(
+        lastRequest?.headers?.['user-agent'],
+        MOCK_UA,
+        `[0.9] ${sourceId} did not apply Application.getDefaultUserAgent() to outgoing requests`
+    )
+
+    // Verify CloudflareError propagation on Discover (even though 0.8 getHomePageSections wraps in try/catch)
+    forceCloudflare = true
+    const cfSections = await ext.getDiscoverSections()
+    assert.ok(cfSections.length > 0, `[0.9] ${sourceId} should still return discover sections on Cloudflare`)
+    let discoverCfErr = null
+    try {
+        await ext.getDiscoverSectionItems(cfSections[0], undefined)
+    } catch (err) {
+        discoverCfErr = err
+    }
+    assert.ok(
+        discoverCfErr && discoverCfErr.type === 'cloudflareError' && discoverCfErr.resolutionRequest?.url,
+        `[0.9] ${sourceId} failed to propagate CloudflareError from getDiscoverSectionItems`
+    )
+    assert.strictEqual(
+        discoverCfErr.resolutionRequest.headers?.['user-agent'],
+        MOCK_UA,
+        `[0.9] ${sourceId} CloudflareError.resolutionRequest missing matching default user-agent`
+    )
+
+    // Verify Cloudflare bypass cookie storage & forwarding on subsequent requests
+    const host = new URL(shareUrl).hostname
     await ext.cloudflareBypassCompleted(
         { url: shareUrl, method: 'GET' },
-        [{ name: 'cf_clearance', value: 'test_token', domain: new URL(shareUrl).hostname, path: '/' }],
+        [{ name: 'cf_clearance', value: 'test_token', domain: `.${host}`, path: '/' }],
         {}
     )
 
+    forceCloudflare = false
+    await ext.getMangaDetails('1')
+    assert.strictEqual(
+        lastRequest?.cookies?.cf_clearance,
+        'test_token',
+        `[0.9] ${sourceId} did not attach saved cf_clearance cookie to subsequent requests`
+    )
+
+    // Verify CloudflareError throwing on getMangaDetails
     forceCloudflare = true
     let cfThrown = false
     try {

@@ -23,7 +23,7 @@ if (typeof App !== 'undefined' && !App.createCheerioAPI) {
 }
 
 export const SnapMangaInfo: SourceInfo = {
-    version: '1.1.0',
+    version: '1.1.1',
     name: 'Snap-Manga',
     icon: 'icon.png',
     author: 'Paperback Community',

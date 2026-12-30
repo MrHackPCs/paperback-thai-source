@@ -21,7 +21,7 @@ import {
 import { NekoPostParser } from './NekoPostParser'
 
 export const NekoPostInfo: SourceInfo = {
-    version: '1.1.0',
+    version: '1.1.1',
     name: 'NekoPost',
     icon: 'icon.png',
     author: 'Paperback Community',
